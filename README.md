@@ -1,1 +1,104 @@
+<<<<<<< HEAD
 # Timeline
+=======
+# TimeFrame
+
+Turn photographs into a vertical timeline video (1080 × 1920, 30 fps, MP4), entirely in the browser.
+There is no backend, no account and no upload: photos, music and video never leave the visitor's device.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 20.19 or newer.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build in `dist/` |
+| `npm run preview` | Serves the production build locally |
+| `npm test` | Unit tests for timing, sorting and dates |
+
+`dev` and `build` first run `scripts/prepare-ffmpeg.mjs`, which copies the FFmpeg WebAssembly core from
+`node_modules` into `public/ffmpeg/` so your site serves it itself.
+
+Opening `dist/index.html` by double-clicking won't work; browsers block modules and WebAssembly on `file://`.
+
+## Deploy
+
+The build is plain static files. Any static host works, at a domain root or in a sub-folder.
+
+- **Netlify:** drag the `dist` folder onto app.netlify.com/drop, or connect the repository with build command `npm run build` and publish directory `dist`.
+- **Vercel:** import the repository. The Vite preset is detected automatically.
+- **Cloudflare Pages:** build command `npm run build`, output directory `dist`.
+- **GitHub Pages or your own server:** upload the contents of `dist`.
+
+Serve the site over **HTTPS**. Video encoding, sharing and screen wake lock need it (localhost is exempt).
+No rewrite rules or special headers are needed: pages use `#/` addresses and the single-threaded FFmpeg core.
+
+If you add a Content Security Policy, allow `script-src 'self' blob: 'wasm-unsafe-eval'`, `worker-src 'self' blob:`,
+`connect-src 'self' blob:`, `img-src 'self' blob: data:`, `media-src blob:`.
+
+To serve the 12 MB FFmpeg core from elsewhere, see `.env.example`.
+
+## How it fits together
+
+```
+photos + settings ──► buildTimeline() ──► renderFrame(ctx, project, getImage, seconds)
+                                             ├─ live preview   (services/playerService.js)
+                                             ├─ recording      (hooks/useVideoRecorder.js)
+                                             └─ MP4 export     (services/videoService.js)
+```
+
+`renderFrame` depends only on the project and the time, so the preview and the export draw the same picture.
+
+| Folder | Contents |
+| --- | --- |
+| `src/templates/` | One file per template: a `draw()` function and its React component |
+| `src/utils/` | Animation engine, timeline maths, drawing helpers, formatting |
+| `src/services/` | Images, music, playback, video, browser storage, sample photos |
+| `src/store/` | Zustand store, split into slices |
+| `src/hooks/` | Upload, reordering, recording, exporting, routing |
+| `src/components/`, `src/pages/` | Interface |
+
+**Add a template:** copy `src/templates/Minimal.jsx`, change `draw()`, and list it in `src/templates/index.js`.
+It then appears on the landing page, in the picker, in recording and in export.
+
+**Change limits:** see `LIMITS` in `src/services/imageService.js`.
+
+## Export
+
+1. Every photo is checked, then the FFmpeg core loads in a Web Worker (first export only).
+2. Frames are drawn by number, not by the clock.
+3. If the device has an H.264 encoder (WebCodecs), it compresses the frames. Otherwise, or if it fails,
+   FFmpeg.wasm does it with x264 in batches of 45 frames.
+4. FFmpeg.wasm joins the video with AAC audio into an MP4.
+
+Add `?encoder=ffmpeg` before the `#` in the address to force the FFmpeg path when testing.
+
+## Recording
+
+Record plays the slideshow in real time and films the canvas with `captureStream()` and `MediaRecorder`.
+The result is converted to MP4. If conversion is impossible, the file is offered as WebM and labelled as WebM.
+A slow device can drop frames while recording; Export MP4 never does.
+
+## Good to know
+
+- **Dates** come from photo metadata (EXIF), then from filenames such as `IMG_20260418_101112.jpg`. Otherwise the
+  date is left blank; file-modified dates are not used because they are often just the download date.
+- **Storage:** the project is saved in IndexedDB. Browsers may clear it when space is low, and private windows may block it.
+- **Older browsers:** use a current Chrome, Edge, Firefox or Safari (16.4 or newer).
+- **Instagram:** a website can't post for people. Share opens the phone's share sheet; they finish inside Instagram.
+- **Very long projects** can exhaust memory on phones. The app warns above 25 photos or 90 seconds.
+
+## Licences to check before a commercial launch
+
+- `@ffmpeg/core` is **GPL-2.0-or-later** because it includes x264. Distributing it carries obligations.
+- `heic-to` is **LGPL-3.0**.
+- H.264 and AAC are patented formats and may need licensing in some commercial uses.
+- Fonts (Inter, Caveat, Cormorant Garamond, Courier Prime) use the SIL Open Font License.
+- The sample pictures are generated by `scripts/make_samples.py`; no stock photography is used.
+>>>>>>> 3eceb17 (Updated project)
